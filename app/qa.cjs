@@ -1,0 +1,224 @@
+// Run after npm run build. Requires Playwright and Chromium (or CHROME_PATH).
+const {chromium} = require("playwright");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const data = require("./public/data/analysis.json");
+const {preview} = require("vite");
+const output = process.env.QA_DIR || "dist/qa";
+const failures = [];
+let checks = 0;
+fs.mkdirSync(output,{recursive:true});
+
+async function matrix(browser,base,paths,width,theme) {
+  const p = await browser.newPage({viewport:{width,height:880},reducedMotion:"reduce"});
+  p.setDefaultTimeout(7000);
+  await p.addInitScript(t=>localStorage.setItem("fraud-console.theme",t),theme);
+  let current;
+  const issue = msg => failures.push([width,theme,current,msg]);
+  p.on("pageerror",e=>issue(e.message));
+  p.on("console",msg=>{if(msg.type()==="error")issue(msg.text().slice(0,150))});
+  p.on("response",r=>{if(r.status()>=400)issue(r.status()+" "+r.url())});
+  for(const path of paths){
+    current=path;
+    try {
+      await p.goto(base+path);
+      await p.waitForFunction(()=>document.body.innerText.length>100 && !document.querySelector(".splash,.skeleton-page") &&
+        (document.querySelector(".content")?.innerText.length>70 || location.pathname==="/presentation"));
+      await p.waitForTimeout(160);
+      const errors = await p.evaluate(()=>{
+        const issues=[];
+        if(document.querySelector(".error-screen")) issues.push("Error screen");
+        if(document.documentElement.scrollWidth>innerWidth+1) issues.push("Overflow "+document.documentElement.scrollWidth);
+        if([...document.querySelectorAll(".chart")].some(e=>e.clientWidth && !e.querySelector("canvas")?.width)) issues.push("Empty chart");
+        if([...document.images].some(e=>e.complete && !e.naturalWidth)) issues.push("Broken image");
+        const unlabeled=[...document.querySelectorAll("button,a[href]")].filter(el=>el.offsetWidth && !el.textContent.trim() && !el.title && !el.ariaLabel && !el.querySelector("img[alt]"));
+        if(unlabeled.length) issues.push("Unlabeled "+unlabeled[0].outerHTML.slice(0,110));
+        return issues;
+      });
+      errors.forEach(issue);
+      if(["/","/merchants","/model"].includes(path) && [390,1440].includes(width))
+        await p.screenshot({path:output+"/"+(path.slice(1)||"home")+width+theme+".png"});
+      checks++;
+    } catch(e){issue(e.message.slice(0,120))}
+  }
+  await p.close();
+}
+
+async function workflows(browser,base) {
+  const p=await browser.newPage({reducedMotion:"reduce"});
+  p.setDefaultTimeout(4000);
+  p.on("pageerror",e=>failures.push(["flow",e.message]));
+  const el=s=>p.locator(s).first();
+  const click=s=>el(s).click();
+  const csv=async s=>{
+    const download=p.waitForEvent("download");
+    await click(s);
+    return fs.readFileSync(await (await download).path(),"utf8").split("\r\n");
+  };
+  const test=async(name,fn)=>{
+    try{await fn();console.log("PASS",name)}
+    catch(e){failures.push([name,e.message.slice(0,220)])}
+  };
+  await test("source reconciliation",async()=>{
+    const unique=new Set(data.merchants_eb.map(r=>r.category+r.merchant));
+    assert.equal(unique.size,700);
+    for(const [rows,size,count] of [[data.merchants_eb,"n","k"],[data.weekly,"size","sum"],[data.category_table,"n","k"]]){
+      assert.equal(rows.reduce((s,r)=>s+r[size],0),1852394);
+      assert.equal(rows.reduce((s,r)=>s+r[count],0),9651);
+    }
+  });
+  await test("dashboard link, reload and export",async()=>{
+    await p.goto(base);
+    await click(".trend-key button");
+    await p.selectOption(".trend select","4");
+    await p.selectOption(".breakdown select","usd");
+    await p.reload();
+    assert.equal(await el(".trend select").inputValue(),"4");
+    assert.match(await el(".trend-key button").innerText(),/rate/);
+    assert.equal(await el(".ring strong").innerText(),"$5.12M");
+    assert.match((await csv(".dashboard-title button"))[1],/^1852394,9651,0.00521/);
+  });
+  await test("weekly explorer and category comparison",async()=>{
+    await p.goto(base);
+    assert.equal(await el(".lens-info strong").innerText(),"1.464%");
+    await el(".lens-bars input").press("End");
+    assert.match(await el(".lens-info").innerText(),/Partial week/);
+    await click(".lens-actions button:nth-child(2)");
+    await click(".lens-peak");
+    await p.reload();
+    assert.equal(await el(".lens-info strong").innerText(),"175");
+    assert.equal((await csv(".lens-csv")).length,106);
+    await click(".slice");
+    await el(".rank-row").waitFor();
+    assert.equal(await p.locator(".rank-row").count(),14);
+    await p.selectOption('[aria-label="Compare with"]',"travel");
+    assert.match((await csv(".category-view .dashboard-title button"))[2],/travel/);
+    await p.locator(".pair-card a").last().click();
+    assert.match(await el(".review-bar strong").innerText(),/50 of 700/);
+  });
+  await test("merchant filters, pagination, sorting and CSV",async()=>{
+    await p.goto(base+"/merchants");
+    await click('[aria-label="Next page"]');
+    await p.selectOption('[aria-label="Minimum observed rate"]',"1");
+    await p.selectOption('[aria-label="Category"]',"shopping_net");
+    await p.selectOption('[aria-label="Sort descending"]',"Fraud events");
+    await p.reload();
+    const rows=data.merchants_eb.filter(r=>r.category==="shopping_net" && r.k/r.n>=.01);
+    const lines=await csv(".dashboard-title button");
+    assert.equal(lines.length,rows.length+1);
+    assert.equal(Number(await el("tbody td:nth-child(5)").innerText()),Math.max(...rows.map(r=>r.k)));
+    await el("input[type=search]").fill("no-such-merchant");
+    assert.ok(await el(".dashboard-title button").isDisabled());
+    await click(".clear-filter");
+    assert.equal(await el(".review-bar strong").innerText(),"700 of 700 records");
+  });
+  await test("compare limit and keyboard close",async()=>{
+    await p.goto(base+"/merchants");
+    for(let i=0;i<3;i++)await p.locator("tbody input").nth(i).check();
+    assert.ok(await p.locator("tbody input").nth(3).isDisabled());
+    await click(".review-bar .btn-primary");
+    await el("dialog[open]").waitFor();
+    assert.equal(await p.locator("dialog section").count(),3);
+    await p.keyboard.press("Escape");
+    await el("dialog").waitFor({state:"detached"});
+  });
+  await test("watchlist, status, local notes and privacy",async()=>{
+    await p.goto(base+"/merchants");
+    await click(".star-btn");
+    await click(".review-name");
+    await p.selectOption("dialog select","Reviewed");
+    await p.fill("dialog textarea","private-note-123");
+    await click("dialog .btn-primary");
+    await p.reload();
+    await click(".review-tools button");
+    await p.selectOption('[aria-label="Review status filter"]',"Reviewed");
+    assert.equal(await el(".review-bar strong").innerText(),"1 of 700 records");
+    assert.ok(!p.url().includes("private-note"));
+    const lines=await csv(".dashboard-title button");
+    assert.equal(lines.length,2);
+    assert.ok(!lines.join("").includes("private-note"));
+    await click(".review-name");
+    assert.equal(await el("dialog textarea").inputValue(),"private-note-123");
+    await p.keyboard.press("Escape");
+    await click(".star-btn");
+    await el(".no-review").waitFor();
+  });
+  await test("mobile drawer, search shortcut and navigation",async()=>{
+    await p.setViewportSize({width:390,height:844});
+    await p.goto(base);
+    await click(".mobile-menu");
+    await click('.nav-item[href="/merchants"]');
+    await el(".review-page").waitFor();
+    await p.keyboard.press("Control+k");
+    await p.getByPlaceholder(/search/i).last().waitFor();
+    await p.keyboard.press("Escape");
+    await click(".theme-toggle");
+    await p.reload();
+    await el('html[data-theme=dark]').waitFor();
+  });
+  await test("slide overflow, invalid URL, notes and Space",async()=>{
+    await p.setViewportSize({width:320,height:760});
+    await p.goto(base+"/presentation?slide=bad");
+    await el(".slide-card").waitFor();
+    await p.keyboard.press("n");
+    await el(".slide-notes-col").waitFor();
+    for(let i=1;i<=10;i++){
+      await p.waitForFunction(index=>Number(document.querySelector(".pres-counter b")?.innerText)===index,i);
+      assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),320);
+      if(i===8) assert.match(await el(".slide-card").innerText(),/68.70%/);
+      if(i<10) await p.keyboard.press("Space");
+    }
+  });
+  await test("report preview, Markdown and JSON",async()=>{
+    await p.goto(base+"/reports");
+    await el(".report-doc-title").waitFor();
+    assert.doesNotMatch(await el(".composer-preview").innerText(),/APPROVED|84.32%|0.9124/);
+    const md=await csv('button:has-text("Export .MD")');
+    assert.match(md.join(""),/68.70%/);
+    assert.doesNotMatch(md.join(""),/0\.9942|\{model\.|84\.32%|0\.9124/);
+    const json=JSON.parse((await csv('button:has-text("Export .JSON")')).join(""));
+    assert.equal(json.kpis.captureAt1Pct,data.capture.find(r=>r.top_pct===1).usd_share);
+    assert.equal(json.kpis.prAuc,data.ablation[0].pr_auc);
+  });
+  await test("current navigation target and focus",async()=>{
+    await p.goto(base);
+    await click(".mobile-menu");
+    await click('.nav-item[href="/"]');
+    await el(".sidebar.open").waitFor({state:"detached"});
+    await p.waitForFunction(()=>document.activeElement===document.querySelector(".mobile-menu"));
+    assert.ok((await el(".search-trigger").boundingBox()).width>=30);
+  });
+  await test("invalid query and unavailable storage",async()=>{
+    await p.goto(base+"/merchants?page=bad&category=unknown");
+    assert.equal(await el(".review-bar strong").innerText(),"700 of 700 records");
+    await p.evaluate(()=>localStorage.setItem("fraudlens.reviews.v1","broken"));
+    await p.reload();
+    await el('[role=alert]').waitFor();
+    await click(".review-name");
+    await click("dialog .btn-primary");
+    await el("dialog [role=alert]").waitFor();
+    assert.equal(await p.evaluate(()=>localStorage.getItem("fraudlens.reviews.v1")),"broken");
+  });
+  await p.close();
+}
+
+(async()=>{
+ const server=await preview({preview:{host:"127.0.0.1",port:4361,strictPort:true},logLevel:"error"});
+ const base="http://127.0.0.1:4361";
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
+ try {
+   const p=await browser.newPage();
+   await p.goto(base);
+   await p.waitForSelector(".nav-item");
+   const paths=await p.locator(".nav-item").evaluateAll(els=>els.map(el=>el.pathname));
+   await p.close();
+   assert.equal(new Set(paths).size,29);
+   await workflows(browser,base);
+   for(const width of [1440,390,768,320,1024]) {
+     await Promise.all(["light","dark"].map(theme=>matrix(browser,base,paths,width,theme)));
+     console.log(width,checks,"views checked",failures.length,"issues");
+   }
+   fs.writeFileSync(output+"/results.json",JSON.stringify({checks,failures},null,2));
+   if(failures.length){console.log(failures.slice(0,8));process.exitCode=1}
+ } finally {await browser.close();server.httpServer.close()}
+})()

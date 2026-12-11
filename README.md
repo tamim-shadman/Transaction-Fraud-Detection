@@ -1,5 +1,13 @@
 # Fraud Evidence Console & Analytics Platform
 
+## FraudLens dashboard
+
+From `app` run `npm ci` and `npm run dev` with Node 22.12+ or Node 24. Open http://127.0.0.1:4173. Use `npm run build` for a production build. The GitHub Pages workflow builds for the repository path on pushes to main or master.
+
+Move the weekly chart slider with the mouse, touch or arrow keys. Switch between fraud rate, events and transaction volume. Peak jumps to the highest week for the current measure. The first and last weeks have incomplete coverage. Rate changes are in percentage points. Weekly CSV includes all 105 weeks. Select a category in the legend to compare it against another category and open the corresponding merchant queue.
+
+[Dashboard QA and browser test instructions](docs/fraudlens-qa.md)
+
 [![CI & Delivery QA](https://github.com/tamim-shadman/Transaction-Fraud-Detection/actions/workflows/ci.yml/badge.svg)](https://github.com/tamim-shadman/Transaction-Fraud-Detection/actions/workflows/ci.yml)
 [![Deploy to GitHub Pages](https://github.com/tamim-shadman/Transaction-Fraud-Detection/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/tamim-shadman/Transaction-Fraud-Detection/actions/workflows/deploy-pages.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)

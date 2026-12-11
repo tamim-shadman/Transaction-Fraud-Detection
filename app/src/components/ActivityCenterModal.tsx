@@ -62,7 +62,7 @@ const DEFAULT_NOTIFICATIONS: ActivityNotification[] = [
     id: "notif-catch-1",
     type: "success",
     title: "Catch@1% Capacity Validated",
-    message: "Verified Catch@1% capacity intercepts $4,121,806 (84.32% of total fraud loss) at k = 18,524 reviews.",
+    message: "The top 5,557 test transactions contain 68.70% of holdout fraud dollars ($778,601).",
     timestamp: "1 day ago",
     routeLink: "/economics",
     routeLabel: "Decision Economics",

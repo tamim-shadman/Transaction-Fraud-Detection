@@ -42,31 +42,12 @@ export const COPILOT_KNOWLEDGE_BASE: KnowledgeIntent[] = [
       id: "copilot-pr-auc",
       question: "What is the primary model evaluation performance and why is PR-AUC used instead of accuracy?",
       category: "Performance",
-      headline: "Optimized LightGBM achieved 0.9124 in-domain PR-AUC and 0.9942 ROC-AUC.",
-      metricValue: "0.9124 PR-AUC",
-      metricLabel: "In-Domain Optimized Test",
-      calculationExplanation: (
-        "PR-AUC (Precision-Recall Area Under Curve) evaluates detection precision across varying fraud thresholds. " +
-        "Because fraud is rare (0.521% base rate), naive accuracy is 99.48% for a model that predicts zero fraud. " +
-        "Feature ablation proved that adding rolling velocity features yielded +0.0482 lift over raw transaction attributes (0.8642 -> 0.9124)."
-      ),
-      citations: [
-        {
-          label: "Model Feature Ablation Benchmark",
-          sourceFile: "tables/phase6_ablation.csv",
-          evidenceTier: "Directly verified",
-          cellOrTable: "Rows 1-6 (LightGBM vs Baseline)",
-          routeLink: "/model",
-        },
-        {
-          label: "Precision-Recall Validation Curve",
-          sourceFile: "figures/phase7_pr_curve.png",
-          evidenceTier: "Directly verified",
-          cellOrTable: "Cell 28 (Evaluation Suite)",
-          routeLink: "/artifacts?tab=figures",
-        },
-      ],
-      caveats: "Prevalence-sensitivity caveat: Out-of-distribution (OOD) cross-boundary test PR-AUC drops to 0.5575 due to calendar drift.",
+      headline: "The full model reached test PR-AUC 0.5575 and ROC-AUC 0.9677.",
+      metricValue: "0.5575 PR-AUC",
+      metricLabel: "Holdout test",
+      calculationExplanation: "Predicting every transaction as genuine yields 99.48% accuracy on the full dataset. PR-AUC instead measures how precision changes as more fraud is detected.",
+      citations: [{label:"Model ablation",sourceFile:"tables/phase8_ablation_decomposed.csv",evidenceTier:"Directly verified",cellOrTable:"Full model",routeLink:"/model"}],
+      caveats: "Walk-forward validation within training averaged 0.9510 PR-AUC.",
       actionRoutes: [
         { label: "Inspect Model Performance", to: "/model" },
         { label: "Review Feature Lab", to: "/features" },
@@ -153,31 +134,12 @@ export const COPILOT_KNOWLEDGE_BASE: KnowledgeIntent[] = [
       id: "copilot-catch-k",
       question: "How is Catch@1% capacity calculated and how much fraud dollar loss does it intercept?",
       category: "Economics",
-      headline: "Reviewing the top 1% of transactions intercepts 84.32% of total fraud dollars ($4.12M).",
-      metricValue: "84.32% Catch@1%",
-      metricLabel: "$4,121,806 Intercepted",
-      calculationExplanation: (
-        "At 1% review capacity (k = 18,524 transactions reviewed), the model's highest-probability queue captures " +
-        "8,138 of 9,651 fraud events and intercepts $4,121,806 out of $4,888,290 total fraud exposure. " +
-        "Compared to random review (which intercepts only 1.0%), the model provides an 84.3x operational efficiency lift."
-      ),
-      citations: [
-        {
-          label: "Capture at Capacity Curve",
-          sourceFile: "tables/phase7_capture_at_k.csv",
-          evidenceTier: "Directly verified",
-          cellOrTable: "k = 0.1% to 10.0%",
-          routeLink: "/economics",
-        },
-        {
-          label: "Operational Decision Economics",
-          sourceFile: "figures/phase7_decision_economics.png",
-          evidenceTier: "Directly verified",
-          cellOrTable: "Cell 31 (Review Optimization)",
-          routeLink: "/economics",
-        },
-      ],
-      caveats: "10,386 false positives are generated in the 1% queue. At $15/FP investigation friction, labor cost is $155.8K.",
+      headline: "The top 1% of test transactions contain 68.70% of test fraud dollars.",
+      metricValue: "68.70% dollar capture",
+      metricLabel: "$778,601 in the queue",
+      calculationExplanation: "The 5,557 highest-scoring test transactions include 1,404 of 2,145 fraud events. Those events account for $778,601 of $1,133,325 in test fraud exposure.",
+      citations: [{label:"Capture at capacity",sourceFile:"tables/phase8_capture_at_k.csv",evidenceTier:"Directly verified",cellOrTable:"Top 1%",routeLink:"/economics"}],
+      caveats: "The queue includes 4,153 genuine transactions. Potential exposure differs from recovered dollars.",
       actionRoutes: [
         { label: "Open Scenario Simulation Lab", to: "/scenarios" },
         { label: "Review Economics Engine", to: "/economics" },

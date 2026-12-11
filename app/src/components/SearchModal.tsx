@@ -48,6 +48,8 @@ const COMMANDS: Entry[] = [
 ];
 
 const PAGES: { title: string; sub: string; to: string }[] = [
+  { title: "Merchant review", sub: "Watchlist, comparison, status and notes", to: "/merchants" },
+  { title: "Operations & health", sub: "Run status and data quality", to: "/operations" },
   { title: "Overview", sub: "Run-level evidence and headline results", to: "/" },
   { title: "Story walkthrough", sub: "Interactive 7-stage guided project research narrative", to: "/walkthrough" },
   { title: "Presentation mode", sub: "Distraction-free 10-slide executive presentation", to: "/presentation" },

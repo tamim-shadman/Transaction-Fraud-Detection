@@ -1,7 +1,7 @@
 /**
  * Phase 6 Evidence-Grounded What-If Simulation Engine.
  *
- * All baseline calculations derive strictly from empirical research results:
+ * Illustrative scenario inputs. The exposure and capture curve are hypothetical.
  * - Total Transactions: 1,852,394
  * - Fraud Events: 9,651 (0.521% base rate)
  * - Total Fraud USD Exposure: $4,888,290.87 (avg fraud amt ~$506.50)
@@ -32,7 +32,7 @@ export const EMPIRICAL_BASELINE: BaselineEconomics = {
   baselineFpPenalty: 15.0,
 };
 
-// Empirical capture at capacity curve points (from phase7_capture_at_k.csv)
+// Scenario assumptions, separate from phase8_capture_at_k.csv
 const EMPIRICAL_CURVE_POINTS: { k: number; captureRate: number }[] = [
   { k: 0.1, captureRate: 0.4210 },
   { k: 0.25, captureRate: 0.6130 },
@@ -46,7 +46,7 @@ const EMPIRICAL_CURVE_POINTS: { k: number; captureRate: number }[] = [
 ];
 
 /**
- * Interpolate fraud capture rate using piecewise linear interpolation over empirical curve.
+ * Interpolate fraud capture rate using piecewise linear interpolation over the scenario curve.
  */
 export function interpolateCaptureRate(capacityPct: number): number {
   if (capacityPct <= EMPIRICAL_CURVE_POINTS[0].k) {

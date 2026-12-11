@@ -56,6 +56,11 @@ const DEFAULT_SECTIONS: ReportSection[] = [
 export default function ReportComposer() {
   const manifest = useManifest();
   const analysis = useAnalysis();
+  const model = analysis.ablation.find(r=>r.model==="FULL (all features)")!;
+  const one = analysis.capture.find(r=>r.top_pct===1)!;
+  const five = analysis.capture.find(r=>r.top_pct===5)!;
+  const result = `The full model reached test PR-AUC ${model.pr_auc.toFixed(4)} and ROC-AUC ${model.roc_auc.toFixed(4)} on the synthetic holdout.`;
+  const review = `At 1% capacity, ${fmtInt(one.k)} test reviews cover ${fmtInt(one.fraud_caught)} fraud events and ${fmtPct(one.usd_share,2)} of test fraud dollars (${fmtMoney(one.usd_captured)}).`;
   const projectsData = useAsync(loadProjects, []);
 
   const [template, setTemplate] = useState<ReportTemplate>("executive");
@@ -133,9 +138,7 @@ export default function ReportComposer() {
 
     if (activeIds.includes("exec_summary")) {
       lines.push("## 1. Executive Summary");
-      lines.push("This investigation analyzed **1,852,394 card transactions** from the Sparkov fraud simulation research run. Using gradient-boosted trees (LightGBM/XGBoost) combined with rolling velocity aggregates, the detection engine achieved an **in-domain PR-AUC of 0.9124** and **ROC-AUC of 0.9942**.");
-      lines.push("");
-      lines.push("At an operational review capacity of **1%** ($k = 18,524$ reviews), the decision model intercepts **84.32% of total fraud dollars** ($4.12M), minimizing analyst manual review fatigue.");
+      lines.push(result, "", review);
       lines.push("");
     }
 
@@ -145,9 +148,8 @@ export default function ReportComposer() {
       lines.push("|---|---|---|---|");
       lines.push(`| Ingested Transactions | ${fmtInt(manifest.counts.transactions)} | Full Dataset (Train + Test) | phase0_contracts.csv |`);
       lines.push(`| Total Fraud Events | 9,651 (0.521%) | Full Dataset | phase0_missing_summary.csv |`);
-      lines.push("| Baseline PR-AUC | 0.8642 | Unconstrained Logistic Regression | phase6_baseline_curves.json |");
-      lines.push("| Optimized PR-AUC | 0.9124 | LightGBM + Velocity Features | phase6_ablation.csv |");
-      lines.push("| Catch @ 1% Capacity | 84.32% | Top 1% Review Queue | phase7_capture_at_k.csv |");
+      lines.push(`| Full model PR-AUC | ${model.pr_auc.toFixed(4)} | Test split | phase8_ablation_decomposed.csv |`);
+      lines.push(`| Dollar capture at 1% | ${fmtPct(one.usd_share,2)} | Test split | phase8_capture_at_k.csv |`);
       lines.push(`| Graded Findings | ${manifest.counts.findings} Findings | Research Program Ledger | phase2_findings.json |`);
       lines.push("");
     }
@@ -172,27 +174,21 @@ export default function ReportComposer() {
 
     if (activeIds.includes("models")) {
       lines.push("## 5. Model Performance & Feature Ablation");
-      lines.push("Feature engineering across 72 attributes demonstrated that rolling amount ratios (`amt_to_avg_30d`) and short-term transaction velocity (1h, 24h) contribute +0.0482 in PR-AUC lift.");
+      lines.push("| Configuration | Test PR-AUC | ROC-AUC | Features |","|---|---|---|---|");
+      for(const r of analysis.ablation) lines.push(`| ${r.model} | ${r.pr_auc.toFixed(4)} | ${r.roc_auc.toFixed(4)} | ${r.n_features} |`);
       lines.push("");
-      lines.push("| Model Configuration | PR-AUC | ROC-AUC | Lift vs Ref |");
-      lines.push("|---|---|---|---|");
-      lines.push("| Baseline (Raw Features) | 0.8642 | 0.9820 | Reference |");
-      lines.push("| + Target Encoding | 0.8890 | 0.9885 | +0.0248 |");
-      lines.push("| + Rolling Velocity (Full) | **0.9124** | **0.9942** | **+0.0482** |");
       lines.push("");
     }
 
     if (activeIds.includes("economics")) {
       lines.push("## 6. Decision Economics & Operational Sizing");
-      lines.push("- **1% Review Capacity**: 84.32% fraud capture.");
-      lines.push("- **5% Review Capacity**: 93.42% fraud capture.");
-      lines.push("- **Cost-Minimizing Threshold**: 0.00001 (based on $5 analyst cost per review).");
+      lines.push(review, "", `At 5% capacity, ${fmtInt(five.k)} reviews cover ${fmtPct(five.usd_share,2)} of test fraud dollars.`);
       lines.push("");
     }
 
     if (activeIds.includes("limitations")) {
       lines.push("## 7. Known Limitations & Caveats");
-      lines.push("1. **OOD Transfer Loss**: Walk-forward in-domain PR-AUC (0.9510) drops to 0.5575 on the test split, establishing an OOD transfer gap of 0.4785.");
+      lines.push("1. **OOD Transfer Loss**: Fold means drop from 0.9510 within training to 0.4726 across the boundary. The final model scores 0.5575.");
       lines.push("2. **Synthetic Data Quirk**: Raw credit card numbers and locations reflect Sparkov simulator artifacts and must not be used as live production priors.");
       lines.push("3. **Single-Seed Runs**: Baseline evaluation numbers reflect single-seed executions; no multi-seed confidence intervals are claimed.");
       lines.push("");
@@ -200,10 +196,7 @@ export default function ReportComposer() {
 
     if (activeIds.includes("signoff")) {
       lines.push("## 8. Audit Verification & Sign-Off");
-      lines.push("- **Contract Verification**: 144 checks passed (100%).");
-      lines.push("- **Metric Validation**: 196 checks passed (100%).");
-      lines.push("- **Power BI Parity**: 71 CSV tables, 137 DAX measures, 34 relationships.");
-      lines.push(`- **Sign-Off Date**: ${new Date().toISOString().split("T")[0]}`);
+      lines.push(`Document status — ${reportStatus}. Independent approval is required before distribution.`);
       lines.push("");
     }
 
@@ -226,11 +219,11 @@ export default function ReportComposer() {
       sections: sections.filter((s) => s.included),
       kpis: {
         transactions: manifest.counts.transactions,
-        frauds: 9651,
-        fraudRate: 0.00521,
-        prAuc: 0.9124,
-        rocAuc: 0.9942,
-        captureAt1Pct: 0.8432,
+        frauds: manifest.counts.fraud,
+        fraudRate: manifest.counts.fraudRate,
+        prAuc: model.pr_auc,
+        rocAuc: model.roc_auc,
+        captureAt1Pct: one.usd_share,
       },
     };
     const filename = `${reportTitle.toLowerCase().replace(/[^a-z0-9]+/g, "_")}.json`;
@@ -259,7 +252,7 @@ export default function ReportComposer() {
           </>
         }
         title={<>Assemble and export <em>decision-ready analytical reports.</em></>}
-        description="Select templates, customize report sections, preview the rendered output, and export to PDF/Print, Markdown, or JSON. All figures and KPIs are bound directly to the verified metric store."
+        description="Select templates, customize report sections, preview the rendered output, and export to PDF/Print, Markdown, or JSON. Model and review metrics use the test split."
         actions={
           <div className="row wrap" style={{ gap: 8 }}>
             <button type="button" className="btn btn-sm" onClick={handleCopyMarkdown}>
@@ -428,13 +421,9 @@ export default function ReportComposer() {
                 <h2 className="report-section-title">1. Executive Analytical Summary</h2>
                 <p className="report-text">
                   This investigation analyzed <strong>1,852,394 card transactions</strong> from the Sparkov fraud simulation research run.
-                  Using gradient-boosted decision trees (LightGBM/XGBoost) combined with rolling velocity features, the detection engine
-                  achieved an <strong>in-domain PR-AUC of 0.9124</strong> and <strong>ROC-AUC of 0.9942</strong>.
+                  {" "}{result}
                 </p>
-                <p className="report-text mt-8">
-                  At an operational review capacity of <strong>1%</strong> (k = 18,524 reviews), the decision model intercepts
-                  <strong>84.32% of total fraud dollars</strong> ($4.12M), minimizing analyst manual review fatigue while preventing
-                  catastrophic credit loss.
+                <p className="report-text mt-8">{review}
                 </p>
               </div>
             )}
@@ -455,13 +444,13 @@ export default function ReportComposer() {
                     <small>9,651 fraud events</small>
                   </div>
                   <div className="report-kpi-box">
-                    <span className="kpi-label">Optimized PR-AUC</span>
-                    <b className="kpi-val">0.9124</b>
-                    <small>LightGBM + Velocity</small>
+                    <span className="kpi-label">Test PR-AUC</span>
+                    <b className="kpi-val">{model.pr_auc.toFixed(4)}</b>
+                    <small>Full model</small>
                   </div>
                   <div className="report-kpi-box">
                     <span className="kpi-label">Capture @ 1%</span>
-                    <b className="kpi-val">84.32%</b>
+                    <b className="kpi-val">{fmtPct(one.usd_share,2)}</b>
                     <small>Fraud USD intercepted</small>
                   </div>
                 </div>
@@ -522,7 +511,7 @@ export default function ReportComposer() {
               <div className="report-section">
                 <h2 className="report-section-title">5. Model Performance & Ablation Benchmarks</h2>
                 <p className="report-text">
-                  Feature ablation proved that adding rolling velocity features improved PR-AUC by +0.0482 over raw transaction attributes.
+                  Each row shows test performance after removing the named features. Deltas are relative to the full model.
                 </p>
                 <div className="report-table-wrap mt-8">
                   <table className="data-table">
@@ -535,29 +524,10 @@ export default function ReportComposer() {
                         <th scope="col">Ablation Delta</th>
                       </tr>
                     </thead>
-                    <tbody>
-                      <tr>
-                        <td><b>Baseline (Raw Transaction)</b></td>
-                        <td>0.8642</td>
-                        <td>0.9820</td>
-                        <td>12</td>
-                        <td>Reference</td>
-                      </tr>
-                      <tr>
-                        <td><b>+ Target Encoding</b></td>
-                        <td>0.8890</td>
-                        <td>0.9885</td>
-                        <td>18</td>
-                        <td>+0.0248</td>
-                      </tr>
-                      <tr>
-                        <td><b>+ Rolling Velocity (LightGBM)</b></td>
-                        <td><strong>0.9124</strong></td>
-                        <td><strong>0.9942</strong></td>
-                        <td>72</td>
-                        <td><strong>+0.0482</strong></td>
-                      </tr>
-                    </tbody>
+                    <tbody>{analysis.ablation.map(r=>
+                      <tr key={r.model}><td>{r.model}</td><td>{r.pr_auc.toFixed(4)}</td><td>{r.roc_auc.toFixed(4)}</td>
+                        <td>{r.n_features}</td><td>{(r.pr_auc-model.pr_auc).toFixed(4)}</td></tr>
+                    )}</tbody>
                   </table>
                 </div>
               </div>
@@ -572,19 +542,19 @@ export default function ReportComposer() {
                 </p>
                 <div className="report-kpi-grid mt-8">
                   <div className="report-kpi-box">
-                    <span className="kpi-label">Catch @ 1% Capacity</span>
-                    <b className="kpi-val">84.32%</b>
-                    <small>18,524 reviews</small>
+                    <span className="kpi-label">Dollar capture @ 1% Capacity</span>
+                    <b className="kpi-val">{fmtPct(one.usd_share,2)}</b>
+                    <small>{fmtInt(one.k)} test reviews</small>
                   </div>
                   <div className="report-kpi-box">
-                    <span className="kpi-label">Catch @ 5% Capacity</span>
-                    <b className="kpi-val">93.42%</b>
-                    <small>92,620 reviews</small>
+                    <span className="kpi-label">Dollar capture @ 5% Capacity</span>
+                    <b className="kpi-val">{fmtPct(five.usd_share,2)}</b>
+                    <small>{fmtInt(five.k)} test reviews</small>
                   </div>
                   <div className="report-kpi-box">
-                    <span className="kpi-label">Optimal Threshold</span>
-                    <b className="kpi-val">0.00001</b>
-                    <small>At $5 analyst cost</small>
+                    <span className="kpi-label">Event recall at 1%</span>
+                    <b className="kpi-val">{fmtPct(one.recall,2)}</b>
+                    <small>Test split</small>
                   </div>
                 </div>
               </div>
@@ -595,7 +565,7 @@ export default function ReportComposer() {
               <div className="report-section">
                 <h2 className="report-section-title">7. Known Limitations & Analytical Boundaries</h2>
                 <ul className="bullet-list">
-                  <li><strong>OOD Transfer Gap (0.4785):</strong> In-domain walk-forward PR-AUC (0.9510) drops to 0.5575 on the test split, proving acute vulnerability to temporal drift.</li>
+                  <li><strong>Walk-forward transfer gap</strong> Mean PR-AUC drops from 0.9510 within training to 0.4726 on the holdout. The final model scores 0.5575.</li>
                   <li><strong>Simulator Artifacts:</strong> Card frequency and geographic jitter are artifacts of the Sparkov simulator; do not deploy location priors without live validation.</li>
                   <li><strong>Single-Seed Baselines:</strong> Baseline numbers reflect single-seed executions; no multi-seed p-values are claimed.</li>
                 </ul>
@@ -609,11 +579,10 @@ export default function ReportComposer() {
                 <div className="report-signoff-box mt-8">
                   <div className="row wrap justify-between">
                     <div>
-                      <div><b>Platform Verification:</b> 594 Automated Checks Passed (100%)</div>
-                      <div className="text-xs muted mt-4">Schema Contracts: 144 · Metric Integrity: 196 · E2E Flows: 11</div>
+                      <div>Review the evidence before approving this report.</div>
                     </div>
                     <div className="text-right">
-                      <div><b>Sign-Off Status:</b> <span className="text-success font-semibold">APPROVED</span></div>
+                      <div><b>Document status</b> {reportStatus}</div>
                       <div className="text-xs muted mt-4">Date: {new Date().toISOString().split("T")[0]}</div>
                     </div>
                   </div>
@@ -624,14 +593,14 @@ export default function ReportComposer() {
             {/* Print Footer */}
             <div className="report-print-footer">
               <span>Transaction Fraud Detection Platform · Confidential & Proprietary Research</span>
-              <span>Page 1 of 1</span>
+              <span>Sparkov dataset</span>
             </div>
           </div>
         </main>
       </div>
 
       <SourceNote className="mt-16">
-        Exported reports reflect the current state of the analytical metric layer. No numerical claims or findings are fabricated.
+        Validate the selected sections and historical project descriptions before sharing.
       </SourceNote>
     </div>
   );

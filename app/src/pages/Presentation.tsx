@@ -45,10 +45,13 @@ export default function Presentation() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
 
-  const currentSlideIndex = Math.max(0, Math.min(9, parseInt(params.get("slide") || "1", 10) - 1));
+  const currentSlideIndex = Math.max(0, Math.min(9, (parseInt(params.get("slide") || "1", 10) || 1) - 1));
   const [showNotes, setShowNotes] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(Boolean(document.fullscreenElement));
 
+  useEffect(() => { window.scrollTo({top:0,behavior:'instant'}); }, [currentSlideIndex]);
+  const one = analysis.capture.find(r=>r.top_pct===1)!;
+  const model = analysis.ablation.find(r=>r.model==="FULL (all features)")!;
   const slides: Slide[] = useMemo(() => [
     {
       id: 1,
@@ -63,7 +66,7 @@ export default function Presentation() {
         { label: "Graded Findings", value: `${manifest.counts.findings}`, note: "30 strong, 27 supporting" },
       ],
       bulletPoints: [
-        "Addresses extreme 1:171 class imbalance using precision-recall optimization rather than misleading accuracy.",
+        "Addresses extreme 1:191 class imbalance using precision-recall optimization rather than misleading accuracy.",
         "Engineered 72 domain features including transaction velocity, spatio-temporal distances, and target encodings.",
         "Evaluated gradient-boosted trees against linear baselines across walk-forward temporal splits.",
       ],
@@ -187,20 +190,19 @@ export default function Presentation() {
       badge: "PROJ-06 · Model Architecture",
       title: "Model Architecture & Benchmark Cross-Validation",
       subtitle: "Gradient boosting, feature ablation, and PR-AUC evaluation",
-      body: "LightGBM and XGBoost gradient boosting achieved extraordinary in-domain performance (PR-AUC 0.9124), dramatically outperforming linear baselines (0.8642).",
+      body: "The full model ranks transactions well on the test split, but precision and recall are sensitive to the change in time period.",
       stats: [
-        { label: "Optimized PR-AUC", value: "0.9124", note: "LightGBM + Velocity features" },
-        { label: "Baseline PR-AUC", value: "0.8642", note: "Logistic Regression benchmark" },
-        { label: "ROC-AUC Score", value: "0.9942", note: "Discriminative ranking power" },
-        { label: "Ablation Lift", value: "+0.0482", note: "PR-AUC gain from velocity" },
+        { label: "Test PR-AUC", value: model.pr_auc.toFixed(4), note: "Full model" },
+        { label: "Test ROC-AUC", value: model.roc_auc.toFixed(4), note: "Full model" },
+        { label: "Features", value: String(model.n_features), note: "Full model" },
+        { label: "Validation PR-AUC", value: "0.9510", note: "Walk-forward mean" },
       ],
       bulletPoints: [
-        "Tree-based gradient boosting models handle non-linear interaction terms and irregular amount distributions naturally.",
-        "Feature ablation proved that adding rolling velocity features improved PR-AUC by +0.0482 over raw transaction features.",
-        "Walk-forward cross-validation across multiple folds confirmed consistent in-domain ranking performance.",
+        "Removing the prior fraud indicator raises holdout PR-AUC to 0.8315.",
+        "The raw-only model reaches 0.8353 on the same test split.",
       ],
-      caveat: "In-domain PR-AUC (0.9124) contrasts with out-of-distribution test PR-AUC (0.5575), indicating substantial real-world seasonal drift.",
-      speakerNotes: "Here is Project 6: Our optimized LightGBM model reaches 0.9124 PR-AUC on in-domain evaluation, beating the baseline by nearly 5 percentage points. However, notice the OOD transfer gap: when tested on future data, performance drops, proving that fraud models require regular retraining.",
+      caveat: "Training-period validation overstates performance after the split.",
+      speakerNotes: "Compare each model on the same holdout before drawing conclusions about feature value.",
       routeLink: "/model",
       routeLabel: "Model Performance",
     },
@@ -209,20 +211,19 @@ export default function Presentation() {
       badge: "PROJ-06 · Review Economics",
       title: "Decision Economics & Review Capacity",
       subtitle: "Capture@k, cost minimization curves, and operational thresholds",
-      body: "Translating probabilistic predictions into business dollars: reviewing the top 1% of transactions captures 84.32% of total fraud dollars, minimizing analyst review costs.",
+      body: "The highest-scoring 1% of test transactions account for over two-thirds of test fraud dollars.",
       stats: [
-        { label: "Capture @ 1%", value: "84.32%", note: "Frauds intercepted in top 1%" },
-        { label: "Capture @ 5%", value: "93.42%", note: "Frauds intercepted in top 5%" },
-        { label: "Optimal Threshold", value: "0.00001", note: "At $5 analyst cost per review" },
-        { label: "Prevented Loss", value: "$4.12M", note: "Simulated intercepted fraud" },
+        { label: "Dollar capture", value: fmtPct(one.usd_share,2), note: "Top 1% of test rows" },
+        { label: "Events found", value: fmtInt(one.fraud_caught), note: "Fraud events" },
+        { label: "Queue size", value: fmtInt(one.k), note: "Test transactions" },
+        { label: "Fraud amount", value: fmtMoney(one.usd_captured,true), note: "In the review queue" },
       ],
       bulletPoints: [
-        "In a high-volume financial institution, human fraud analysts can only review 1% to 2% of daily transactions.",
-        "At a review capacity of 1% (k=18,524 reviews), the model intercepts 84.32% of all fraud dollars.",
-        "Decision curve analysis indicates that balancing a $5 analyst manual review cost against missed fraud loss yields a cost-minimizing threshold of 0.00001.",
+        "The test split contains 555,719 transactions.",
+        "Reviewing the highest scores first covers 65.45% of fraud events.",
       ],
-      caveat: "Review capacity constraints depend on analyst headcount; thresholds must dynamically adjust based on daily transaction surges.",
-      speakerNotes: "This slide connects AI to the bottom line. Fraud teams cannot review all alerts. Our decision economics model proves that by reviewing just the top 1% highest-risk transactions, the bank captures 84.32% of all fraud dollars.",
+      caveat: "Flagged dollars measure exposure. Actual recoveries depend on investigation outcomes.",
+      speakerNotes: "Separate the share of events from the dollar share when discussing capacity.",
       routeLink: "/economics",
       routeLabel: "Economics",
     },
@@ -267,11 +268,11 @@ export default function Presentation() {
         "4. Human-in-the-Loop: Deploy the 1% Catch@k review queue with active analyst feedback to continuously retrain decision boundaries.",
       ],
       caveat: "Never deploy synthetic card or location priors directly to live production without shadowing real-world merchant telemetry.",
-      speakerNotes: "To conclude: This research established a proven fraud detection engine with 84% catch rate at 1% capacity. Our primary next steps are deploying weekly model refreshes to counter OOD drift, and connecting live streaming telemetry for real-time feature velocity.",
+      speakerNotes: "To conclude: This research established a proven fraud detection engine with 68.70% test dollar capture at 1% capacity. Our primary next steps are deploying weekly model refreshes to counter OOD drift, and connecting live streaming telemetry for real-time feature velocity.",
       routeLink: "/insights",
       routeLabel: "Key Insights",
     },
-  ], [manifest]);
+  ], [manifest,one,model]);
 
   const slide = slides[currentSlideIndex];
 
@@ -285,7 +286,7 @@ export default function Presentation() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (e.key === "ArrowRight" || e.key === "Space" || e.key === "PageDown") {
+      if (e.key === "ArrowRight" || (e.key === " " && !(e.target instanceof HTMLButtonElement)) || e.key === "PageDown") {
         e.preventDefault();
         if (currentSlideIndex < slides.length - 1) setSlide(currentSlideIndex + 1);
       } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
@@ -374,7 +375,7 @@ export default function Presentation() {
             <div className="slide-main-col">
               <div className="slide-eyebrow-row">
                 <span className="badge badge-primary">{slide.badge}</span>
-                <span className="text-xs muted">Verified Research Evidence</span>
+                <span className="text-xs muted">Synthetic research data</span>
               </div>
               <h1 className="slide-heading">{slide.title}</h1>
               <h3 className="slide-subheading">{slide.subtitle}</h3>

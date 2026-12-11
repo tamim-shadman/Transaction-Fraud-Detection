@@ -1,5 +1,6 @@
+import { Dashboard } from "../components/Dashboard";
 import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import type { EChartsOption } from "echarts";
 import {
   AlertTriangle,
@@ -8,21 +9,18 @@ import {
   CircleDollarSign,
   Download,
   FileSearch,
-  FileText,
-  FolderKanban,
   Gauge,
-  Monitor,
   ShieldAlert,
   Sparkles,
   Target,
 } from "lucide-react";
 import { useAnalysis, useManifest } from "../context/AppContext";
 import { Chart } from "../components/Chart";
-import { Callout, KpiCard, LinkArrow, Panel, SourceNote, StatRow } from "../components/ui";
+import { Callout, LinkArrow, Panel, SourceNote, StatRow } from "../components/ui";
 import { FigureStrip } from "../components/Figures";
 import { downloadCsv } from "../lib/csv";
 import { fmtDuration, fmtInt, fmtMoney, fmtPct } from "../lib/format";
-import { fraudRed, indigo, muted, palette, phaseColors } from "../lib/chartTheme";
+import { fraudRed, indigo, muted, phaseColors } from "../lib/chartTheme";
 
 const PHASE_ROUTES: Record<string, string> = {
   P0: "/data-audit",
@@ -39,7 +37,7 @@ const PHASE_ROUTES: Record<string, string> = {
 export default function Overview() {
   const manifest = useManifest();
   const analysis = useAnalysis();
-  const navigate = useNavigate();
+
   const [activePhase, setActivePhase] = useState<string | null>(null);
 
   const classBalance = analysis.class_balance;
@@ -180,173 +178,7 @@ export default function Overview() {
 
   return (
     <>
-      <section className="hero">
-        <div className="hero-grid">
-          <div>
-            <div className="hero-kicker">
-              <span className="line" />
-              {manifest.run.id} · Executive overview
-            </div>
-            <h1>
-              A fraud signal that is real, concentrated, and <em>hard to transfer.</em>
-            </h1>
-            <p className="hero-lede">
-              An interactive reconstruction of a 91.9-minute research run across {fmtInt(manifest.counts.transactions)} synthetic card
-              transactions. Every number is indexed to the notebook's {manifest.counts.figures} figures, {manifest.counts.tables} tables and{" "}
-              {manifest.counts.findings} graded findings.
-            </p>
-            <div className="hero-stats">
-              <div className="hero-stat"><div className="v">{fmtInt(manifest.counts.fraud)}</div><div className="l">Fraud events</div></div>
-              <div className="hero-stat"><div className="v">{fmtPct(manifest.counts.fraudRate, 3)}</div><div className="l">Observed rate</div></div>
-              <div className="hero-stat"><div className="v">{manifest.counts.findings}</div><div className="l">Graded findings</div></div>
-              <div className="hero-stat"><div className="v">{fmtDuration(manifest.run.durationSeconds)}</div><div className="l">End-to-end run</div></div>
-            </div>
-          </div>
-          <div className="hero-card">
-            <div className="hero-card-top">
-              <div>
-                <div className="hero-card-label">Headline model evidence</div>
-                <div className="hero-signal">
-                  <div className="big">{full.pr_auc.toFixed(4)}</div>
-                  <div className="sub">Test PR-AUC · cross-boundary holdout</div>
-                </div>
-              </div>
-              <div className="hero-stamp">Run<br />20<br />Oct<br />2026</div>
-            </div>
-            <div className="hero-card-rows">
-              <div className="hero-card-row"><span>ROC-AUC</span><b>{full.roc_auc.toFixed(4)}</b></div>
-              <div className="hero-card-row"><span>Bootstrap 95% CI</span><b>0.5365 – 0.5784</b></div>
-              <div className="hero-card-row"><span>Walk-forward OOD gap</span><b>−{wf.mean_ood_gap.toFixed(4)} PR</b></div>
-              <div className="hero-card-row"><span>Features · seed</span><b>27 · 42</b></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Phase 5: Project Discovery Center Quick Actions */}
-      <div className="discovery-actions-bar mt-16 p-16 rounded border bg-card">
-        <div className="row wrap justify-between items-center" style={{ gap: 12 }}>
-          <div>
-            <div className="eyebrow" style={{ color: "var(--accent)" }}>
-              <Sparkles size={12} /> Project Discovery Center
-            </div>
-            <h3 style={{ margin: "2px 0 0 0", fontSize: 16 }}>
-              Explore the research portfolio through guided narratives or executive briefings
-            </h3>
-          </div>
-          <div className="row wrap" style={{ gap: 8 }}>
-            <Link to="/walkthrough" className="btn btn-sm btn-primary">
-              <Sparkles size={13} /> Start Story Walkthrough
-            </Link>
-            <Link to="/presentation" className="btn btn-sm">
-              <Monitor size={13} /> Presentation Mode
-            </Link>
-            <Link to="/reports" className="btn btn-sm">
-              <FileText size={13} /> Report Composer
-            </Link>
-            <Link to="/portfolio" className="btn btn-sm">
-              <FolderKanban size={13} /> 7-Project Portfolio
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      {/* Featured Projects Grid */}
-      <div className="mt-16">
-        <div className="row wrap justify-between items-center mb-8">
-          <div>
-            <div className="eyebrow">Featured Initiatives</div>
-            <h3 style={{ margin: 0, fontSize: 16 }}>Core Research Projects Selected for Empirical Depth</h3>
-          </div>
-          <Link to="/portfolio" className="btn btn-sm">
-            View All 7 Projects <ArrowRight size={12} />
-          </Link>
-        </div>
-
-        <div className="grid grid-12" style={{ gap: 12 }}>
-          {/* Featured 1: PROJ-01 */}
-          <div className="span-4 p-14 rounded border bg-card flex flex-col justify-between">
-            <div>
-              <div className="row wrap justify-between items-center">
-                <span className="mono font-semibold text-xs text-primary">PROJ-01</span>
-                <span className="badge badge-success tiny">Complete</span>
-              </div>
-              <h4 className="mt-6 mb-4 text-sm font-bold">Data Integrity & Contract Audit</h4>
-              <p className="text-xs muted" style={{ lineHeight: 1.5 }}>
-                100% schema completeness across 1.85M rows. Uncovered synthetic generator coordinate jitter and velocity artifacts.
-              </p>
-              <div className="mt-10 p-8 rounded bg-hover text-xs">
-                <span className="muted">Key Metric:</span> <b>0 nulls · 100% complete</b>
-              </div>
-            </div>
-            <div className="row wrap justify-between items-center mt-12 pt-8 border-t">
-              <Link to="/walkthrough?project=PROJ-01" className="text-xs font-semibold text-primary">
-                Story Walkthrough →
-              </Link>
-              <Link to="/data-audit" className="text-xs muted">
-                Explore Data Audit
-              </Link>
-            </div>
-          </div>
-
-          {/* Featured 2: PROJ-04 */}
-          <div className="span-4 p-14 rounded border bg-card flex flex-col justify-between">
-            <div>
-              <div className="row wrap justify-between items-center">
-                <span className="mono font-semibold text-xs text-primary">PROJ-04</span>
-                <span className="badge badge-success tiny">Complete</span>
-              </div>
-              <h4 className="mt-6 mb-4 text-sm font-bold">Statistical Tests & Effect Sizes</h4>
-              <p className="text-xs muted" style={{ lineHeight: 1.5 }}>
-                Non-parametric hypothesis testing establishing strong stochastic dollar separation (Cliff's delta 0.669, KS D 0.724).
-              </p>
-              <div className="mt-10 p-8 rounded bg-hover text-xs">
-                <span className="muted">Key Metric:</span> <b>Cliff's delta = 0.669 (Large)</b>
-              </div>
-            </div>
-            <div className="row wrap justify-between items-center mt-12 pt-8 border-t">
-              <Link to="/walkthrough?project=PROJ-04" className="text-xs font-semibold text-primary">
-                Story Walkthrough →
-              </Link>
-              <Link to="/statistics" className="text-xs muted">
-                Explore Statistics
-              </Link>
-            </div>
-          </div>
-
-          {/* Featured 3: PROJ-06 */}
-          <div className="span-4 p-14 rounded border bg-card flex flex-col justify-between">
-            <div>
-              <div className="row wrap justify-between items-center">
-                <span className="mono font-semibold text-xs text-primary">PROJ-06</span>
-                <span className="badge badge-success tiny">Complete</span>
-              </div>
-              <h4 className="mt-6 mb-4 text-sm font-bold">Model Architecture & Economics</h4>
-              <p className="text-xs muted" style={{ lineHeight: 1.5 }}>
-                LightGBM + velocity engineering reaching PR-AUC 0.9124 and 84.32% fraud capture at 1% analyst review capacity.
-              </p>
-              <div className="mt-10 p-8 rounded bg-hover text-xs">
-                <span className="muted">Key Metric:</span> <b>PR-AUC 0.9124 · 84.3% @ 1%</b>
-              </div>
-            </div>
-            <div className="row wrap justify-between items-center mt-12 pt-8 border-t">
-              <Link to="/walkthrough?project=PROJ-06" className="text-xs font-semibold text-primary">
-                Story Walkthrough →
-              </Link>
-              <Link to="/model" className="text-xs muted">
-                Explore Model
-              </Link>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="kpi-grid mt-16" id="metrics">
-        {manifest.kpis.slice(0, 5).map((kpi) => (
-          <KpiCard key={kpi.id} kpi={kpi} />
-        ))}
-      </div>
-
+      <Dashboard />
       <div className="grid grid-12 mt-16">
         <Panel
           className="span-4"

@@ -4,7 +4,7 @@ import {
   Activity,
   Bell,
   Bookmark,
-  Bot,
+  Bot, Monitor, Store,
   Boxes,
   ChartNoAxesCombined,
   Check,
@@ -19,7 +19,7 @@ import {
   ListChecks,
   Layers3,
   Menu,
-  Monitor,
+  ChevronRight, ChevronDown, Database,
   Moon,
   Network,
   PanelLeftClose,
@@ -43,7 +43,7 @@ import { useTheme } from "../context/ThemeContext";
 import { SearchModal } from "./SearchModal";
 import { SavedViewsModal } from "./SavedViewsModal";
 import { ActivityCenterModal } from "./ActivityCenterModal";
-import { fmtInt } from "../lib/format";
+
 
 interface NavItem {
   to: string;
@@ -60,17 +60,19 @@ interface NavGroup {
 
 const NAV_GROUPS: NavGroup[] = [
   {
-    label: "Command",
+    label: "Workspace",
     items: [
       { to: "/", label: "Overview", icon: LayoutDashboard, end: true },
+      { to: "/merchants", label: "Merchant review", icon: Store },
       { to: "/portfolio", label: "Project portfolio", icon: FolderKanban },
       { to: "/walkthrough", label: "Story walkthrough", icon: Sparkles },
+      { to: "/presentation", label: "Presentation", icon: Monitor },
       { to: "/reports", label: "Report composer", icon: FileText },
       { to: "/insights", label: "Insights", icon: Target },
     ],
   },
   {
-    label: "Evidence",
+    label: "Analysis",
     items: [
       { to: "/data-audit", label: "Data audit", icon: ShieldCheck },
       { to: "/distributions", label: "Distributions", icon: ChartNoAxesCombined },
@@ -82,7 +84,7 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    label: "Decision",
+    label: "Modeling",
     items: [
       { to: "/model", label: "Model", icon: Target },
       { to: "/economics", label: "Economics", icon: Wallet },
@@ -125,6 +127,7 @@ const NAV_GROUPS: NavGroup[] = [
 
 const PAGE_LABELS: Record<string, string> = {
   "/": "Overview",
+  "/merchants": "Merchant review",
   "/portfolio": "Project portfolio",
   "/walkthrough": "Story walkthrough",
   "/presentation": "Presentation mode",
@@ -135,6 +138,7 @@ const PAGE_LABELS: Record<string, string> = {
   "/copilot": "Analytics copilot",
   "/insights": "Insights",
   "/program": "Program profile",
+  "/operations": "Operations & health",
   "/data-audit": "Data audit",
   "/distributions": "Distributions",
   "/interactions": "Interactions",
@@ -169,19 +173,33 @@ export function Layout() {
   const [savedViewsOpen, setSavedViewsOpen] = useState(false);
   const [shared, setShared] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const menuRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const menu = menuRef.current;
+    document.querySelector<HTMLElement>(".sidebar .brand-link")?.focus();
+    return () => menu?.focus({preventScroll:true});
+  }, [mobileOpen]);
   const mainRef = useRef<HTMLElement>(null);
   const label = PAGE_LABELS[location.pathname] ?? "Evidence console";
   const group = GROUP_OF[location.pathname] ?? "Console";
 
-  const copyShareLink = () => {
-    navigator.clipboard.writeText(window.location.href);
+  const [folded, setFolded] = useState<Record<string, boolean>>({});
+  const copyShareLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+    } catch {
+      window.prompt("Copy this view link", window.location.href);
+      return;
+    }
     setShared(true);
     setTimeout(() => setShared(false), 2000);
   };
 
   useEffect(() => {
     setMobileOpen(false);
-  }, [location.pathname]);
+    setFolded(prev => prev[group] ? {...prev, [group]:false} : prev);
+  }, [location.pathname, group]);
 
   useEffect(() => {
     try {
@@ -239,12 +257,9 @@ export function Layout() {
       ) : null}
       <aside className={`sidebar ${mobileOpen ? "open" : ""}`} id="primary-navigation" aria-label="Primary navigation">
         <div className="brand">
-          <Link to="/" className="brand-link" aria-label="Transaction Fraud Detection Overview">
-            <div className="brand-mark" aria-hidden="true">TF</div>
-            <div className="brand-text">
-              <div className="brand-name">Transaction Fraud<br />Detection</div>
-              <div className="brand-sub">Card Risk & Forensics</div>
-            </div>
+          <Link to="/" className="brand-link" onClick={()=>setMobileOpen(false)} aria-label="Transaction Fraud Detection Overview">
+            <img src={import.meta.env.BASE_URL + "favicon.svg"} width="33" alt="" />
+            <div className="brand-text"><div className="brand-name">FraudLens</div></div>
           </Link>
           <button
             type="button"
@@ -259,7 +274,11 @@ export function Layout() {
         <div className="nav-scroll">
           {NAV_GROUPS.map((navGroup) => (
             <div className="nav-group" key={navGroup.label}>
-              <div className="nav-label">{navGroup.label}</div>
+              <button className="nav-label" aria-expanded={!folded[navGroup.label]}
+                onClick={() => setFolded(prev => ({ ...prev, [navGroup.label]: !prev[navGroup.label] }))}>
+                {navGroup.label}<ChevronDown size={14} />
+              </button>
+              <div className={folded[navGroup.label] ? "folded" : ""}>
               {navGroup.items.map((item) => {
                 const Icon = item.icon;
                 const count = countFor(item.count);
@@ -267,8 +286,9 @@ export function Layout() {
                   <NavLink
                     key={item.to}
                     to={item.to}
+                    onClick={()=>setMobileOpen(false)}
                     end={item.end}
-                    title={collapsed ? item.label : undefined}
+                    aria-label={item.label} title={collapsed ? item.label : undefined}
                     className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
                   >
                     <Icon />
@@ -277,15 +297,20 @@ export function Layout() {
                   </NavLink>
                 );
               })}
+              </div>
             </div>
           ))}
         </div>
+        <Link className="dataset-link" onClick={()=>setMobileOpen(false)} to="/program" title="Sparkov dataset">
+          <Database size={19}/><span className="nav-text">Sparkov dataset<small>Synthetic data</small></span><ChevronRight className="nav-text" size={15}/>
+        </Link>
       </aside>
 
       <div className="main">
         <header className="topbar">
           <button
             type="button"
+            ref={menuRef}
             className="icon-btn mobile-menu"
             onClick={() => setMobileOpen((value) => !value)}
             aria-label="Open navigation"
@@ -294,20 +319,15 @@ export function Layout() {
           >
             {mobileOpen ? <X /> : <Menu />}
           </button>
+          <Link to="/" className="mobile-brand">FraudLens</Link>
           <div className="breadcrumbs">
-            <span>Sparkov program</span>
-            <span className="crumb-sep">/</span>
-            <span>{group}</span>
-            <span className="crumb-sep">/</span>
+            <span>{group}</span><ChevronRight size={14} />
             <strong className="crumb-page">{label}</strong>
           </div>
           <div className="topbar-spacer" />
-          <div className="topbar-status">
-            <span className="dot" />
-            <span className="topbar-stat">{fmtInt(manifest.counts.transactions)} rows</span>
-            <span className="topbar-stat">{manifest.counts.findings} findings</span>
-          </div>
-
+          <button type="button" className="search-trigger" onClick={() => setSearchOpen(true)} aria-label="Search evidence">
+            <Search size={16} /><span>Search evidence</span><kbd>Ctrl K</kbd>
+          </button>
           {/* Share View Action */}
           <button
             type="button"
@@ -318,16 +338,6 @@ export function Layout() {
           >
             {shared ? <Check size={14} className="text-success" /> : <Share2 size={14} />}
           </button>
-
-          {/* Copilot Link */}
-          <Link
-            to="/copilot"
-            className="btn btn-sm btn-ghost"
-            style={{ padding: "4px 8px", fontSize: 11 }}
-            title="Evidence-Grounded Analytics Copilot"
-          >
-            <Bot size={13} /> <span className="hide-mobile">Copilot</span>
-          </Link>
 
           {/* Activity Center Notifications */}
           <button
@@ -347,7 +357,7 @@ export function Layout() {
                 width: 6,
                 height: 6,
                 borderRadius: "50%",
-                background: "var(--indigo)",
+                background: "var(--lime)",
               }}
             />
           </button>
@@ -363,16 +373,6 @@ export function Layout() {
             <Bookmark size={14} />
           </button>
 
-          {/* Launch Executive Presentation Mode */}
-          <Link
-            to="/presentation"
-            className="btn btn-sm btn-primary"
-            style={{ padding: "4px 10px", fontSize: 11 }}
-            title="Launch Executive Presentation Mode"
-          >
-            <Monitor size={12} /> <span className="hide-mobile">Present</span>
-          </Link>
-
           <button
             type="button"
             className="icon-btn theme-toggle"
@@ -382,10 +382,7 @@ export function Layout() {
           >
             {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
           </button>
-          <button type="button" className="search-trigger" onClick={() => setSearchOpen(true)} aria-label="Search evidence">
-            <Search size={14} />
-            <span>Search evidence...</span>
-          </button>
+          <Link to="/copilot" className="assistant-link" aria-label="Analytics copilot"><Sparkles size={16}/><span>Copilot</span></Link>
         </header>
         <main className="content" id="main-content" ref={mainRef} tabIndex={-1}>
           <Outlet />

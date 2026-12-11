@@ -218,7 +218,7 @@ export default function ScenarioLab() {
       {/* Mandatory Governance Warning Callout */}
       <Callout tone="warn" title="What-If Simulation Notice & Boundary" className="mt-12">
         <p>
-          Calculations in this lab represent <strong>mathematical simulations</strong> based on the empirical baseline.
+          Calculations in this lab represent <strong>mathematical simulations</strong> using an illustrative full-dataset curve. Its 84.32% assumption at 1% capacity differs from the measured 68.70% test dollar capture.
           They project hypothetical operational trade-offs and <strong>do not alter or replace measured benchmark metrics</strong>.
         </p>
       </Callout>
@@ -390,13 +390,13 @@ export default function ScenarioLab() {
           </div>
 
           {/* Baseline vs Scenario Side-by-Side Comparison Table */}
-          <Panel title="Baseline vs. Simulated Scenario Comparison" subtitle="Empirical 1.0% benchmark versus current simulation inputs" className="mt-16">
+          <Panel title="Baseline vs. Simulated Scenario Comparison" subtitle="Illustrative 1.0% benchmark versus current simulation inputs" className="mt-16">
             <div className="table-container">
               <table className="data-table">
                 <thead>
                   <tr>
                     <th scope="col">Dimension</th>
-                    <th scope="col">Empirical Baseline (k = 1.0%)</th>
+                    <th scope="col">Illustrative Baseline (k = 1.0%)</th>
                     <th scope="col">Hypothetical Scenario (k = {capacityPct.toFixed(2)}%)</th>
                     <th scope="col">Simulated Delta</th>
                     <th scope="col">Operational Takeaway</th>
@@ -575,7 +575,7 @@ export default function ScenarioLab() {
       )}
 
       <SourceNote className="mt-16">
-        What-If simulation engine uses piecewise linear interpolation over the verified empirical capture curve in phase7_capture_at_k.csv.
+        What-If simulation engine uses piecewise linear interpolation over the illustrative capture curve in simulation.ts.
       </SourceNote>
     </div>
   );

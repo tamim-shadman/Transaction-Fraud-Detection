@@ -38,9 +38,7 @@ jobs:
       - name: Build frontend for GitHub Pages
         working-directory: app
         run: |
-          npm run build
-        env:
-          VITE_BASE_URL: ./${{ github.event.repository.name }}/
+          npm run build -- --base "/${{ github.event.repository.name }}/"
 
       - name: Setup Pages
         uses: actions/configure-pages@v4

@@ -6,6 +6,7 @@ import { ThemeProvider } from "./context/ThemeContext";
 import { Layout } from "./components/Layout";
 import { SkeletonPage } from "./components/ui";
 
+const Merchants = lazy(() => import("./pages/Merchants"));
 const Overview = lazy(() => import("./pages/Overview"));
 const Portfolio = lazy(() => import("./pages/Portfolio"));
 const Insights = lazy(() => import("./pages/Insights"));
@@ -80,14 +81,14 @@ function Splash() {
   return (
     <div className="splash">
       <div className="splash-inner">
-        <div className="brand-mark splash-mark">TF</div>
+        <img src={import.meta.env.BASE_URL + "favicon.svg"} width="44" alt="FraudLens" />
         <div className="splash-kicker">Transaction Fraud Detection</div>
-        <h1>Assembling the evidence.</h1>
-        <p>Loading the run manifest, analysis tables and the Phase 2 evidence layer from the research run.</p>
+        <h1>Loading FraudLens</h1>
+        <p>Preparing the transaction summaries and model results.</p>
         <div className="splash-bar"><span /></div>
         <div className="splash-foot">
-          <span>Static · source-backed</span>
-          <span>No network calls</span>
+          <span>Sparkov dataset</span>
+          <span>Synthetic transactions</span>
         </div>
       </div>
     </div>
@@ -113,6 +114,7 @@ function ErrorScreen({ message, retry }: { message: string; retry: () => void })
 
 const ROUTES: { path: string; element: ReactNode }[] = [
   { path: "/", element: <Overview /> },
+  { path: "/merchants", element: <Merchants /> },
   { path: "/portfolio", element: <Portfolio /> },
   { path: "/walkthrough", element: <Walkthrough /> },
   { path: "/reports", element: <ReportComposer /> },
