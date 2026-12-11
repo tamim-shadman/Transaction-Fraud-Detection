@@ -2,13 +2,19 @@
 
 Tested on December 11, 2026 using the production Vite build in headless Chrome with reduced motion. The data is a synthetic research snapshot.
 
+## Merchant risk map
+
+Chrome checked all 48 combinations of relative risk, minimum event count and minimum volume against the supplied merchant data. Record counts, transactions, events and weighted observed rates matched for every combination. The threshold shortcuts showed 337, 50 and 7 records. Selecting 2× opened seven records.
+
+The regression suite verified the 31-row investigation shortcut, CSV row count and relative risk column, rank navigation, axis switching, selection after reload, opening a review, collapsing and expanding the map, empty results, disabled export and invalid query values. An additional manual browser check selected a point and confirmed the matching rank. The five-width light and dark sweep checks rendering and page overflow. Overlapping points can be reached through the ranked selector.
+
 ## Weekly explorer and category comparison
 
 The new workflow covers the peak rate, partial last week, event peak after reload, weekly CSV row count, 14 category rows, comparison export and the travel merchant filter. A local build with the repository base path retained the selected category and 50 merchant records after a reload. The Pages workflow now passes the base path to Vite directly. Hosted deployment has not been exercised.
 
 ## Final result
 
-**290 of 290 route checks and 11 of 11 workflow groups passed.** TypeScript and the production build passed. All eight findings below were addressed within the tested scope. The local Vite instance also served the updated overview and merchant review pages.
+**290 of 290 route checks and 12 of 12 workflow groups passed.** TypeScript and the production build passed. All eight findings below were addressed within the tested scope. The local Vite instance also served the updated overview and merchant review pages.
 
 [Initial route failures](fraudlens-qa-initial.json) · [Final results](fraudlens-qa-final.json) · [Browser test runner](../app/qa.cjs)
 

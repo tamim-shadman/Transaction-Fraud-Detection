@@ -4,11 +4,12 @@ import { ArrowRight, ChevronLeft, ChevronRight, Download, Search, Star, X } from
 import { useAnalysis } from "../context/AppContext";
 import { fmtInt, fmtPct } from "../lib/format";
 import { downloadCsv } from "../lib/csv";
+import { RiskMap, relativeRisk, riskFilter } from "../components/RiskMap";
 import type { Row } from "../types";
 
 const storeKey = "fraudlens.reviews.v1";
 const statuses = ["New", "Investigating", "Reviewed"];
-const sorts = ["Adjusted risk", "Observed rate", "Fraud events", "Transactions"];
+const sorts = ["Adjusted risk", "Observed rate", "Fraud events", "Transactions", "Relative risk"];
 const keyOf = (r: Row) => r.category + ":" + r.merchant;
 const nameOf = (r: Row) => r.merchant.replace(/^fraud_/, "");
 const category = (s: string) => s.replace(/_net$/, " online").replace(/_pos$/, " in store").replaceAll("_", " ");
@@ -102,8 +103,8 @@ export default function Merchants() {
     window.addEventListener("storage",sync);
     return ()=>window.removeEventListener("storage",sync);
   },[]);
-  const score = (r:Row) => [r.eb_rate,r.k/r.n,r.k,r.n][sorts.indexOf(sort)];
-  const filtered = rows.filter(r=>
+  const score = (r:Row) => [r.eb_rate,r.k/r.n,r.k,r.n,relativeRisk(r)][sorts.indexOf(sort)];
+  const filtered = rows.filter(riskFilter(params)).filter(r=>
     nameOf(r).toLowerCase().includes(query.trim().toLowerCase()) &&
     (!cat || r.category===cat) && (!watch || read(r).watched) &&
     (!status || read(r).status===status) && r.k*100/r.n>=Number(min)
@@ -112,12 +113,13 @@ export default function Merchants() {
   const page = Math.min(pages,Math.max(1, Math.floor(Number(params.get("page"))) || 1));
   const exportRows = () => downloadCsv("merchant-review",filtered.map(r=>({
     merchant:nameOf(r),category:r.category,transactions:r.n,fraud_events:r.k,observed_rate:r.k/r.n,
-    adjusted_risk:r.eb_rate,category_rate:r.cat_eb,status:read(r).status,watched:read(r).watched
+    adjusted_risk:r.eb_rate,category_rate:r.cat_eb,relative_risk:relativeRisk(r),status:read(r).status,watched:read(r).watched
   })));
   return <div className="review-page">
     <div className="dashboard-title"><h1>Merchant review</h1><div>
       <button disabled={!filtered.length} onClick={exportRows}><Download size={16}/>Export CSV</button>
     </div></div>
+    <RiskMap rows={filtered} inspect={row=>setOpened([row])}/>
     <section className="board">
       <div className="review-tools">
         <label><Search size={16}/><input type="search" placeholder="Find a merchant" aria-label="Find a merchant" value={query} onChange={e=>change("q",e.target.value)}/></label>

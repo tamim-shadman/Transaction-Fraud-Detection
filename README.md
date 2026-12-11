@@ -1,5 +1,11 @@
 # Fraud Evidence Console & Analytics Platform
 
+## Merchant risk map
+
+Open Merchant review or select a threshold on the overview. The multiplier divides each merchant’s adjusted fraud rate by its category estimate. The thresholds overlap. A merchant at 2× also qualifies at 1.5×. These are comparisons within synthetic research data, not confirmed fraud labels.
+
+Filter by event count and transaction volume, then change the horizontal axis or choose a merchant by rank. Use the dropdown or arrow buttons for overlapping points. The map ranks by relative risk independently of the table order. The summary divides total observed events by total transactions across the filtered records. Export CSV includes relative risk and excludes notes.
+
 ## FraudLens dashboard
 
 From `app` run `npm ci` and `npm run dev` with Node 22.12+ or Node 24. Open http://127.0.0.1:4173. Use `npm run build` for a production build. The GitHub Pages workflow builds for the repository path on pushes to main or master.

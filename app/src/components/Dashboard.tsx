@@ -1,3 +1,4 @@
+import { relativeRisk } from "./RiskMap";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -299,7 +300,23 @@ function Categories() {
 export function Dashboard() {
   const [params] = useSearchParams();
   const { counts } = useManifest();
-  const { money, merchant_top, ablation, capture } = useAnalysis();
+  const { money, merchants_eb, ablation, capture } = useAnalysis();
+  const [rank, setRank] = useOption("rank");
+  const ranking = rank === "relative" || rank === "events" ? rank : "adjusted";
+  const score = (r: (typeof merchants_eb)[number]) =>
+    ranking === "relative"
+      ? relativeRisk(r)
+      : ranking === "events"
+        ? r.k
+        : r.eb_rate;
+  const leaders = [...merchants_eb]
+    .sort((a, b) => score(b) - score(a))
+    .slice(0, 5);
+  const order = {
+    adjusted: "Adjusted risk",
+    relative: "Relative risk",
+    events: "Fraud events",
+  };
   const total = money.reduce((a, r) => a + r.fraud_usd, 0);
   const model = ablation.find((m) => m.model === "FULL (all features)")!;
   const review = capture.find((r) => r.top_pct === 1)!;
@@ -382,14 +399,60 @@ export function Dashboard() {
         </div>
       </section>
       <WeeklyLens />
+      <div className="risk-strip">
+        <Link to="/merchants">
+          Merchant risk map ↗<small>Adjusted rate vs category</small>
+        </Link>
+        {[1, 1.5, 2].map((threshold) => {
+          const count = merchants_eb.filter(
+            (r) => relativeRisk(r) >= threshold,
+          ).length;
+          return (
+            <Link
+              key={threshold}
+              to={"/merchants?lift=" + threshold + "&sort=Relative%20risk"}
+            >
+              <span>≥ {threshold}×</span>
+              <b>{count}</b>
+              <progress
+                max={merchants_eb.length}
+                value={count}
+                aria-label={"At least " + threshold + " times category risk"}
+              />
+            </Link>
+          );
+        })}
+      </div>
       <div className="board-grid">
         <Trend />
         <Categories />
         <section className="board merchants">
           <div className="board-head">
-            <h2>High-risk merchants</h2>
-            <Link to="/merchants">
-              Review all <ArrowUpRight size={15} />
+            <h2>Merchant priorities</h2>
+            <Link
+              className="open-map"
+              to={"/merchants?sort=" + encodeURIComponent(order[ranking])}
+            >
+              Risk map <ArrowUpRight size={15} />
+            </Link>
+          </div>
+          <div className="priority-tools">
+            <label>
+              Rank by{" "}
+              <select
+                aria-label="Merchant priority"
+                value={ranking}
+                onChange={(e) => setRank(e.target.value)}
+              >
+                {Object.entries(order).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Link to="/merchants?lift=1.5&events=5&volume=2000&sort=Relative%20risk">
+              Investigate ≥ 1.5× ↗
             </Link>
           </div>
           <div className="merchant-scroll">
@@ -400,10 +463,11 @@ export function Dashboard() {
                   <th>Transactions</th>
                   <th>Fraud events</th>
                   <th>Fraud rate</th>
+                  <th>vs category</th>
                 </tr>
               </thead>
               <tbody>
-                {merchant_top.slice(0, 5).map((r) => (
+                {leaders.map((r) => (
                   <tr key={r.merchant + r.category}>
                     <td>
                       <Link
@@ -423,6 +487,11 @@ export function Dashboard() {
                     <td>{r.k}</td>
                     <td>
                       <b>{fmtPct(r.k / r.n, 2)}</b>
+                    </td>
+                    <td>
+                      <span className="risk-value">
+                        {relativeRisk(r).toFixed(2)}×
+                      </span>
                     </td>
                   </tr>
                 ))}
