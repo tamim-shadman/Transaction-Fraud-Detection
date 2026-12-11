@@ -101,6 +101,56 @@ async function workflows(browser,base) {
     await click(".mix-link");
     await el(".review-name").waitFor();
   });
+  await test("city atlas map, comparison, CSV, empty filters and recovery",async()=>{
+    const downloadCities=async()=>(await csv(".at-export")).join("\n");
+    await p.goto(base+"/atlas");
+    await p.waitForSelector(".at-dot");
+    assert.equal(await p.locator(".at-dot").count(),836);
+    assert.deepEqual(await p.locator(".at-stats b").allInnerTexts(),["836","1,851,685","8,942","0.48%"]);
+    await p.selectOption('[aria-label="Region"]',"hi");
+    assert.equal(await p.locator(".at-dot").count(),2);
+    await p.selectOption('[aria-label="Selected city"]',"Paauilo");
+    await p.locator(".at-near").nth(1).click();
+    const peer=await p.inputValue('[aria-label="Compare city"]');
+    await p.reload();
+    assert.equal(await p.inputValue('[aria-label="Selected city"]'),"Paauilo");
+    assert.equal(await p.inputValue('[aria-label="Compare city"]'),peer);
+    await p.selectOption('[aria-label="Rank cities by"]',"n");
+    const cityCsv=await downloadCities();
+    assert.equal(cityCsv.trim().split(/\r?\n/).length,3);
+    assert.match(cityCsv,/1,n,Paauilo/);
+    await p.selectOption('[aria-label="City volume"]',"5000");
+    await p.waitForSelector(".at-empty");
+    assert.ok(await p.isDisabled(".at-export"));
+    await p.locator(".at-empty a").click();
+    await p.fill('[aria-label="Find city"]',"clearwater");
+    await p.waitForFunction(()=>document.querySelectorAll(".at-dot").length===1);
+    assert.equal(await p.inputValue('[aria-label="Selected city"]'),"Clearwater");
+    await p.goto(base+"/atlas?region=bad&floor=bad&measure=bad&city=missing");
+    await p.waitForSelector(".at-dot");
+    assert.equal(await p.locator(".at-dot").count(),836);
+    // Reconcile all 64 combinations independently of the page renderer.
+    const sourceCities=require("./public/data/analysis.json").cities;
+    for(const region of ["","main","ak","hi"]){
+      await p.selectOption('[aria-label="Region"]',region);
+      for(const floor of ["","1000","2500","5000"]){
+        await p.selectOption('[aria-label="City volume"]',floor);
+        const matches=sourceCities.filter(c=>c.n>=Number(floor)&&(!region||region===(c.lat>55?"ak":c.lat<23?"hi":"main")));
+        const sum=k=>matches.reduce((a,c)=>a+c[k],0);
+        for(const metric of ["eb_rate","raw","k","n"]){
+          await p.selectOption('[aria-label="Rank cities by"]',metric);
+          assert.equal(await p.locator(".at-dot").count(),matches.length);
+          if(!matches.length)continue;
+          const score=c=>metric==="raw"?c.k/c.n:c[metric];
+          const city=await p.inputValue('[aria-label="Selected city"]');
+          assert.equal(score(matches.find(r=>r.city===city)),Math.max(...matches.map(score)));
+          const stats=await p.locator(".at-stats b").allInnerTexts();
+          assert.equal(Number(stats[1].replaceAll(",","")),sum("n"));
+          assert.equal(Number(stats[2].replaceAll(",","")),sum("k"));
+        }
+      }
+    }
+  });
   await test("source reconciliation",async()=>{
     const unique=new Set(data.merchants_eb.map(r=>r.category+r.merchant));
     assert.equal(unique.size,700);
@@ -289,8 +339,8 @@ async function workflows(browser,base) {
    await p.waitForSelector(".nav-item");
    const paths=await p.locator(".nav-item").evaluateAll(els=>els.map(el=>el.pathname));
    await p.close();
-   assert.ok(paths.includes("/signals"));
-   assert.equal(new Set(paths).size,30);
+   assert.ok(paths.includes("/signals") && paths.includes("/atlas"));
+   assert.equal(new Set(paths).size,31);
    await workflows(browser,base);
    for(const width of [1440,390,768,320,1024]) {
      await Promise.all(["light","dark"].map(theme=>matrix(browser,base,paths,width,theme)));

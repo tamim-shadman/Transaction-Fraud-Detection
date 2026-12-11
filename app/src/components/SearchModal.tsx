@@ -49,6 +49,7 @@ const COMMANDS: Entry[] = [
 ];
 
 const PAGES: { title: string; sub: string; to: string }[] = [
+  { title: "City atlas", sub: "Explore nearby cities and compare rates", to: "/atlas" },
   { title: "Merchant review", sub: "Watchlist, comparison, status and notes", to: "/merchants" },
   { title: "Operations & health", sub: "Run status and data quality", to: "/operations" },
   { title: "Overview", sub: "Run-level evidence and headline results", to: "/" },

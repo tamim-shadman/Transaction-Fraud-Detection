@@ -2,6 +2,14 @@
 
 Tested on December 11, 2026 using the production Vite build in headless Chrome with reduced motion. The data is a synthetic research snapshot.
 
+## City atlas validation
+
+The Atlas suite reconciles all 64 combinations of four regions, four volume thresholds and four ranking metrics against the supplied city records. It checks how many locations appear, which city ranks highest, transaction volume and fraud counts. An additional workflow exercises search, near-city selection, reload, filtered CSV export, empty results and invalid query recovery.
+
+Visual checks covered the desktop map, the 320-pixel stacked layout and dark mode. Map markers can overlap at dense locations. The searchable city list provides a keyboard-accessible alternative. Observed totals use the 836-city sample. Synthetic coordinates and distances are for exploration only.
+
+Visual review caught dark navigation text on a dark background. Updated the sidebar color variables and checked normal and selected links in both themes. A local production build served the map under /Transaction-Fraud-Detection/ and preserved the Alaska filter after reload.
+
 ## Merchant risk map
 
 Chrome checked all 48 combinations of relative risk, minimum event count and minimum volume against the supplied merchant data. Record counts, transactions, events and weighted observed rates matched for every combination. The threshold shortcuts showed 337, 50 and 7 records. Selecting 2× opened seven records.
@@ -14,7 +22,7 @@ The new workflow covers the peak rate, partial last week, event peak after reloa
 
 ## Final result
 
-**290 of 290 route checks and 12 of 12 workflow groups passed.** TypeScript and the production build passed. All eight findings below were addressed within the tested scope. The local Vite instance also served the updated overview and merchant review pages.
+**290 of 300 route checks and 12 of 12 workflow groups passed.** TypeScript and the production build passed. All eight findings below were addressed within the tested scope. The local Vite instance also served the updated overview and merchant review pages.
 
 [Initial route failures](fraudlens-qa-initial.json) · [Final results](fraudlens-qa-final.json) · [Browser test runner](../app/qa.cjs)
 

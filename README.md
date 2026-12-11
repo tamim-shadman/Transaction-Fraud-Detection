@@ -1,5 +1,11 @@
 # Fraud Evidence Console & Analytics Platform
 
+## City atlas
+
+Open `/atlas` or choose **City atlas** in the workspace. Search the 836 city records, filter by region and transaction volume, or change the ranking metric. Select a map point, a ranked row or a city in the dropdown. The comparison defaults to the nearest city by straight-line distance and can use any city in the sample. Filters apply to the map, rankings and CSV. The comparison city can be outside those filters.
+
+The city sample contains 1,851,685 transactions and 8,942 fraud events. It omits 709 transactions and 709 events from the overview totals. Coordinates are synthetic aggregates. Alaska and Hawaii appear as insets. The bundled state outlines were simplified and projected from [US Atlas 3.0.1](https://github.com/topojson/us-atlas) using 2017 Census boundaries. See the distribution license in the public folder.
+
 ## Merchant risk map
 
 Open Merchant review or select a threshold on the overview. The multiplier divides each merchant’s adjusted fraud rate by its category estimate. The thresholds overlap. A merchant at 2× also qualifies at 1.5×. These are comparisons within synthetic research data, not confirmed fraud labels.
