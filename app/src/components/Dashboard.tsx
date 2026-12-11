@@ -2,7 +2,7 @@ import { relativeRisk } from "./RiskMap";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
-  ArrowLeftRight,
+  Activity, ArrowLeftRight,
   ArrowUpRight,
   CalendarDays,
   ChevronDown,
@@ -352,6 +352,7 @@ export function Dashboard() {
       <div className="dashboard-title">
         <h1>Fraud overview</h1>
         <div>
+          <Link className="btn desk-launch" to="/signals"><Activity size={16}/>Signal desk</Link>
           <Link className="btn" to="/merchants?watch=1">
             <Star size={16} />
             Watchlist
@@ -399,6 +400,11 @@ export function Dashboard() {
         </div>
       </section>
       <WeeklyLens />
+      <nav className="desk-links" aria-label="Analysis shortcuts">
+        <Link to="/signals">Detect spikes <ArrowUpRight size={14}/></Link>
+        <Link to="/signals?mode=periods">Compare periods <ArrowUpRight size={14}/></Link>
+        <Link to="/signals?mode=budget">Plan reviews <ArrowUpRight size={14}/></Link>
+      </nav>
       <div className="risk-strip">
         <Link to="/merchants">
           Merchant risk map ↗<small>Adjusted rate vs category</small>

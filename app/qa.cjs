@@ -36,7 +36,7 @@ async function matrix(browser,base,paths,width,theme) {
         return issues;
       });
       errors.forEach(issue);
-      if(["/","/merchants","/model"].includes(path) && [390,1440].includes(width))
+      if(["/","/signals","/merchants","/model"].includes(path) && [390,1440].includes(width))
         await p.screenshot({path:output+"/"+(path.slice(1)||"home")+width+theme+".png"});
       checks++;
     } catch(e){issue(e.message.slice(0,120))}
@@ -59,6 +59,48 @@ async function workflows(browser,base) {
     try{await fn();console.log("PASS",name)}
     catch(e){failures.push([name,e.message.slice(0,220)])}
   };
+  await test("weighted alerts and week drilldown",async()=>{
+    await p.goto(base+"/signals?baseline=6&lift=175");
+    const weeks=data.weekly.slice(1,-1);
+    const flags=weeks.filter((w,i)=>{
+      const prev=weeks.slice(i-6,i);
+      return i>=6 && w.sum/w.size >= 1.75*prev.reduce((s,r)=>s+r.sum,0)/prev.reduce((s,r)=>s+r.size,0);
+    });
+    await el(".heat-grid button").waitFor();
+    assert.equal(await p.locator(".heat-grid button").count(),103);
+    assert.equal(await p.locator(".heat-grid .hot").count(),flags.length);
+    assert.equal((await csv(".desk-tools button")).length,flags.length+1);
+    await click(".heat-grid button");
+    await p.reload();
+    assert.match(await el(".desk-values").innerText(),/2019-01-13/);
+    await click(".signal-panel a");
+    assert.match(await el(".lens-info").innerText(),/2019-01-13/);
+  });
+  await test("period weights, swap and invalid controls",async()=>{
+    await p.goto(base+"/signals?mode=periods&length=4&a=0&b=1");
+    const rates=data.weekly.slice(1,5);
+    const rate=rates.reduce((s,r)=>s+r.sum,0)/rates.reduce((s,r)=>s+r.size,0);
+    assert.equal(await el(".period-grid h2").innerText(),(100*rate).toFixed(3)+"%");
+    await click(".desk-tools button");
+    assert.equal(await el(".period-grid select").inputValue(),"1");
+    await p.goto(base+"/signals?mode=periods&length=-4&a=9999&b=no");
+    assert.equal(await el(".desk-tools input").inputValue(),"13");
+  });
+  await test("budget goal, strategy, mix, queue CSV",async()=>{
+    await p.goto(base+"/signals?mode=budget&limit=15&goal=60");
+    const sorted=data.merchants_eb.map(r=>r.k).sort((a,b)=>b-a);
+    let k=0;
+    const n=sorted.findIndex(v=>(k+=v)>=9651*.6)+1;
+    assert.equal((await csv(".desk-tools button")).length,16);
+    await click(".signal-panel .desk-top button");
+    assert.equal(await el(".desk-tools input").inputValue(),String(n));
+    await click(".signal-row:nth-of-type(2)");
+    await p.reload();
+    assert.match(p.url(),/strategy=relative/);
+    assert.equal((await csv(".desk-tools button")).length,n+1);
+    await click(".mix-link");
+    await el(".review-name").waitFor();
+  });
   await test("source reconciliation",async()=>{
     const unique=new Set(data.merchants_eb.map(r=>r.category+r.merchant));
     assert.equal(unique.size,700);
@@ -238,8 +280,8 @@ async function workflows(browser,base) {
 }
 
 (async()=>{
- const server=await preview({preview:{host:"127.0.0.1",port:4361,strictPort:true},logLevel:"error"});
- const base="http://127.0.0.1:4361";
+ const server=await preview({preview:{host:"127.0.0.1",port:Number(process.env.QA_PORT || 4361),strictPort:true},logLevel:"error"});
+ const base="http://127.0.0.1:"+(process.env.QA_PORT || 4361);
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
  try {
    const p=await browser.newPage();
@@ -247,7 +289,8 @@ async function workflows(browser,base) {
    await p.waitForSelector(".nav-item");
    const paths=await p.locator(".nav-item").evaluateAll(els=>els.map(el=>el.pathname));
    await p.close();
-   assert.equal(new Set(paths).size,29);
+   assert.ok(paths.includes("/signals"));
+   assert.equal(new Set(paths).size,30);
    await workflows(browser,base);
    for(const width of [1440,390,768,320,1024]) {
      await Promise.all(["light","dark"].map(theme=>matrix(browser,base,paths,width,theme)));

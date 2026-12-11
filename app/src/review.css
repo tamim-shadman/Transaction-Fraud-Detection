@@ -194,3 +194,20 @@
 @media(max-width:760px) {
  .review-scroll tr td:nth-child(n+4):nth-child(-n+7) {text-align:left}
 }
+
+/* Keep navigation readable independently of the content theme. */
+.shell .sidebar {
+  --text: #f4fafc;
+  --text-soft: #c4d3dd;
+  --muted: #a6bac9;
+  --line: #2a3c49;
+  --lime: #78ebd1;
+  --surface-2: #1c3341;
+  --surface-3: #244351;
+  background: linear-gradient(175deg, #101c24, #10151c 63%);
+}
+.shell .sidebar .nav-item.active {
+  color: var(--lime);
+  background: #153c39;
+  box-shadow: inset 3px 0 #62e4c0;
+}

@@ -6,6 +6,7 @@ import { ThemeProvider } from "./context/ThemeContext";
 import { Layout } from "./components/Layout";
 import { SkeletonPage } from "./components/ui";
 
+const Signals = lazy(() => import("./pages/Signals"));
 const Merchants = lazy(() => import("./pages/Merchants"));
 const Overview = lazy(() => import("./pages/Overview"));
 const Portfolio = lazy(() => import("./pages/Portfolio"));
@@ -114,6 +115,7 @@ function ErrorScreen({ message, retry }: { message: string; retry: () => void })
 
 const ROUTES: { path: string; element: ReactNode }[] = [
   { path: "/", element: <Overview /> },
+  { path: "/signals", element: <Signals /> },
   { path: "/merchants", element: <Merchants /> },
   { path: "/portfolio", element: <Portfolio /> },
   { path: "/walkthrough", element: <Walkthrough /> },

@@ -34,6 +34,7 @@ const PHASE_ROUTES: Record<string, string> = {
 };
 
 const COMMANDS: Entry[] = [
+  { id: "signal-desk", kind: "page", title: "Signal desk", sub: "Weekly alerts, compare periods and review capacity", to: "/signals" },
   { id: "cmd-walkthrough", kind: "command", title: "Start Guided Project Walkthrough", sub: "Launch 7-stage interactive research narrative", to: "/walkthrough" },
   { id: "cmd-presentation", kind: "command", title: "Launch Executive Presentation Mode", sub: "Full-screen slide deck with speaker notes and charts", to: "/presentation" },
   { id: "cmd-reports", kind: "command", title: "Open Report Composer & Publisher", sub: "Assemble custom reports with Print/PDF & Markdown export", to: "/reports" },

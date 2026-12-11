@@ -63,6 +63,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: "Workspace",
     items: [
       { to: "/", label: "Overview", icon: LayoutDashboard, end: true },
+      { to: "/signals", label: "Signal desk", icon: Activity },
       { to: "/merchants", label: "Merchant review", icon: Store },
       { to: "/portfolio", label: "Project portfolio", icon: FolderKanban },
       { to: "/walkthrough", label: "Story walkthrough", icon: Sparkles },
@@ -127,6 +128,7 @@ const NAV_GROUPS: NavGroup[] = [
 
 const PAGE_LABELS: Record<string, string> = {
   "/": "Overview",
+  "/signals": "Signal desk",
   "/merchants": "Merchant review",
   "/portfolio": "Project portfolio",
   "/walkthrough": "Story walkthrough",
